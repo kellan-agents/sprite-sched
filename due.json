@@ -154,25 +154,25 @@
       "id": "j1795956186x1043916214",
       "due_epoch": 1796036400,
       "due_iso": "2026-11-30T11:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1795956190x1359811607",
       "due_epoch": 1796039100,
       "due_iso": "2026-11-30T11:45:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1795956195x3154130027",
       "due_epoch": 1796040000,
       "due_iso": "2026-11-30T12:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1795960861x1845932224",
       "due_epoch": 1796047200,
       "due_iso": "2026-11-30T14:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1795960868x2540415060",
@@ -190,7 +190,7 @@
       "id": "j1795981650x18030187",
       "due_epoch": 1796047800,
       "due_iso": "2026-11-30T14:10:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796037156x1128428527",
@@ -220,7 +220,7 @@
       "id": "j1796048207x1190018378",
       "due_epoch": 1796051807,
       "due_iso": "2026-11-30T15:16:47Z",
-      "fired": false
+      "fired": true
     }
   ]
 }
