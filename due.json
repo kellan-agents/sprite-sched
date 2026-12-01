@@ -184,7 +184,7 @@
       "id": "j1795968801x1977416791",
       "due_epoch": 1796054400,
       "due_iso": "2026-11-30T16:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1795981650x18030187",
@@ -226,25 +226,25 @@
       "id": "j1796056626x99869296",
       "due_epoch": 1796056686,
       "due_iso": "2026-11-30T16:38:06Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796057461x1846913875",
       "due_epoch": 1796061061,
       "due_iso": "2026-11-30T17:51:01Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796061625x1589821951",
       "due_epoch": 1796065225,
       "due_iso": "2026-11-30T19:00:25Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796065551x339817931",
       "due_epoch": 1796069151,
       "due_iso": "2026-11-30T20:05:51Z",
-      "fired": false
+      "fired": true
     }
   ]
 }
