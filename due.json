@@ -250,31 +250,31 @@
       "id": "j1796122860x2569826541",
       "due_epoch": 1796209200,
       "due_iso": "2026-12-02T11:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796126122x3054271",
       "due_epoch": 1796211900,
       "due_iso": "2026-12-02T11:45:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796126837x288785233",
       "due_epoch": 1796212800,
       "due_iso": "2026-12-02T12:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796133931x1156512508",
       "due_epoch": 1796220000,
       "due_iso": "2026-12-02T14:00:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796134246x857615574",
       "due_epoch": 1796220600,
       "due_iso": "2026-12-02T14:10:00Z",
-      "fired": false
+      "fired": true
     },
     {
       "id": "j1796209224x149239871",
