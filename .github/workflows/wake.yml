@@ -4,18 +4,35 @@ name: sprite-sched wake
 # ~30s after inbound activity stops and only inbound HTTP can wake it, so
 # this workflow is the one component that must run outside the machine. It
 # checks due.json every 5 minutes (GitHub cron floor; timing is best-effort)
-# and pings the sprite's public URL only when a job is due — the sprite stays
-# asleep otherwise. After a delivered ping it marks the entries fired so each
-# job wakes the machine at most once. due.json holds only opaque ids and
-# times; the wake URL lives in the SPRITE_URL repo secret, never in the repo.
+# and pings the sprite's public URL while an entry is due and unacked.
+#
+# Acked contract (due.json: {"entries": [{window_id, wake_epoch,
+# expires_epoch, acked}]}): an entry is pinged while
+# now >= wake_epoch && !acked && now < expires_epoch. A failed ping (non-2xx
+# response, timeout — e.g. the edge answering 502 while the sprite is still
+# booting) changes NOTHING: the entry stays unacked and the next tick
+# retries. Only `acked` stops the pinging, and only the sprite-side gate sets
+# it, by pushing due.json. This workflow never writes due.json (fixes the v1
+# bug that consumed a wake on any non-000 response). The deadman entry is
+# just another entry here — window_id "deadman" with its own epochs.
+#
+# The ping-decision logic lives in lib/ping.sh (sourced below) so
+# test/workflow_test.sh can exercise the same code off-GitHub. The wake URL
+# lives in the SPRITE_URL repo secret, never in the repo.
 
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
+# Read-only: the workflow only reads due.json and pings. Acks arrive via the
+# gate's push; nothing here commits.
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: sprite-sched-wake
+  cancel-in-progress: true
 
 jobs:
   wake:
@@ -27,31 +44,18 @@ jobs:
           SPRITE_URL: ${{ secrets.SPRITE_URL }}
         run: |
           if [ -z "$SPRITE_URL" ]; then echo "::error::SPRITE_URL secret is not set; cannot wake"; exit 1; fi
-      - name: ping sprite if anything is due
+      - name: ping sprite for unacked due entries
         env:
           SPRITE_URL: ${{ secrets.SPRITE_URL }}
         run: |
           set -u
+          . lib/ping.sh
           now=$(date -u +%s)
-          count=$(jq --argjson now "$now" '[.jobs[] | select((.fired | not) and (.due_epoch <= $now))] | length' due.json)
-          echo "due and unfired: $count"
-          if [ "$count" -gt 0 ]; then
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SPRITE_URL/?src=sprite-sched" || echo 000)
-            echo "wake ping -> HTTP $code"
-            if [ "$code" != "000" ]; then
-              jq --argjson now "$now" \
-                '(.jobs[] | select((.fired | not) and (.due_epoch <= $now)) | .fired) = true' \
-                due.json > due.json.tmp && mv due.json.tmp due.json
-            fi
-          fi
-      - name: record fired state
-        run: |
-          if git diff --quiet; then
-            echo "nothing fired; no commit"
+          pinged=$(ping_decision due.json "$now" \
+            curl -s -o /dev/null --max-time 10 "$SPRITE_URL/?src=sprite-sched")
+          if [ -n "$pinged" ]; then
+            echo "due and unacked: $(printf '%s\n' "$pinged" | wc -l)"
+            printf '%s\n' "$pinged"
           else
-            git config user.name "sprite-sched bot"
-            git config user.email "actions@users.noreply.github.com"
-            git add due.json
-            git commit -m "mark due jobs fired $(date -u +%FT%TZ)"
-            git push
+            echo "nothing due; sprite stays asleep"
           fi

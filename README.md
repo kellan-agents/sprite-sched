@@ -3,11 +3,11 @@
 External clock for an evener sprite (a Fly.io Sprite running evener). The
 sprite pauses ~30s after inbound activity stops and only inbound HTTP can
 wake it, so the wake trigger must live off-machine. This repo holds
-`due.json` — opaque job ids with due times, no secrets — and two workflows:
+`due.json` — opaque window ids with wake/expiry times, no secrets — and two
+workflows:
 
 - **`wake.yml`** — checks `due.json` every 5 minutes (GitHub's cron floor)
-  and pings the sprite's public URL only when a job is due, marking entries
-  fired so each job wakes the machine at most once.
+  and pings the sprite's public URL while an entry is due and unacked.
 - **`ping-at.yml`** — manual dispatch for a guaranteed one-shot ping at an
   exact moment (use it while a new repo's cron schedule is still activating,
   or whenever timing matters).
@@ -19,20 +19,56 @@ workflows fail fast with a clear error when the secret is unset.
 ## The `due.json` contract
 
 ```json
-{"jobs": [{"id": "<opaque id>", "due_epoch": <unix seconds>, "due_iso": "<UTC ISO>", "fired": false}]}
+{"entries": [{"window_id": "<opaque id>", "wake_epoch": <unix seconds>,
+              "expires_epoch": <unix seconds>, "acked": false}]}
 ```
 
-- `id` — opaque, produced by the sprite-side `sched` tool.
-- `fired` — flipped to `true` by `wake.yml` after a delivered ping; the
-  sprite-side gate handles everything from there.
+- `window_id` — opaque id produced by the sprite side.
+- `wake_epoch` — earliest unix time at which the sprite should be pinged.
+- `expires_epoch` — after this time the window has lapsed: stop pinging and
+  never ping it again.
+- `acked` — the only thing that stops pinging before expiry.
+
+### Who writes what
+
+The ping-decision logic is factored into `lib/ping.sh`, which the workflow
+sources and `test/workflow_test.sh` tests. The responsibilities are strict:
+
+- **sprite-ops `ops sync` / gate** regenerates `due.json` wholesale and
+  pushes it here (the repo's content is a mirror, not a database).
+- **the sprite gate acks** — after the sprite has handled a wake it sets
+  `acked: true` for that entry and pushes. This is the only writer of
+  `acked`.
+- **the workflow only reads and pings** — it never writes `due.json`, never
+  commits, and never consumes a wake.
+
+### Acked semantics: failed pings retry, never consume
+
+An entry is pinged while `now >= wake_epoch && !acked && now < expires_epoch`.
+If a ping fails — non-2xx response, timeout, the edge answering 502 while the
+sprite is still booting — **nothing changes**: the entry simply stays
+unacked, and the next 5-minute tick pings it again. A wake is never consumed
+by a failed delivery. `ping_decision` ignores the ping's exit status and
+output entirely; the state transition lives entirely with the gate's ack
+push. (This fixes the v1 bug, where `wake.yml` marked an entry `fired: true`
+on any non-000 curl exit code and a 502 during boot permanently ate the
+wake.)
+
+### The deadman entry
+
+`window_id: "deadman"` is a normal entry with its own `wake_epoch` /
+`expires_epoch`; `ping_decision` handles it exactly like any other entry —
+due and unacked → pinged. The gate regenerates it (typically a recurring
+window) so the sprite gets woken periodically even when no scheduled job is
+due, and re-acks it as it handles each deadman wake.
 
 ## Sprite side
 
-Jobs are registered from the sprite with the `sched` tool
-(`~/projects/evener-sched/bin/sched`), which writes the job spec to the
-sprite's local queue and pushes the wake entry here. The sprite-side `gate`
-service (also in `~/projects/evener-sched`) runs due jobs as unattended
-evener one-shots and releases the machine to sleep when they finish.
+Wake windows are registered from the sprite by the scheduler replacement
+(sprite-ops `ops sync`), which regenerates and pushes `due.json` here. The
+sprite-side gate runs due work as unattended evener one-shots, acks the
+entries it handled by pushing this repo, and releases the machine to sleep
+when they finish.
 
 Timing is best-effort: GitHub cron has a 5-minute floor and can lag several
 minutes at busy times.
