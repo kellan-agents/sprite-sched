@@ -29,6 +29,11 @@ workflows fail fast with a clear error when the secret is unset.
   never ping it again.
 - `acked` — the only thing that stops pinging before expiry.
 
+A `due.json` still in the legacy `{"jobs": ...}` shape (pre-cutover)
+parses as **zero entries** — the new reader (`lib/ping.sh`) ignores it
+and pings nothing. That is why the cutover pushes the workflow and the
+first new-shape projection in the same sitting.
+
 ### Who writes what
 
 The ping-decision logic is factored into `lib/ping.sh`, which the workflow
@@ -58,9 +63,14 @@ wake.)
 
 `window_id: "deadman"` is a normal entry with its own `wake_epoch` /
 `expires_epoch`; `ping_decision` handles it exactly like any other entry —
-due and unacked → pinged. The gate regenerates it (typically a recurring
-window) so the sprite gets woken periodically even when no scheduled job is
-due, and re-acks it as it handles each deadman wake.
+due and unacked → pinged. The gate's syncs regenerate it at each anchor
+(latest ack + 26h, so the sprite gets woken periodically even when no
+scheduled job is due). When a sync succeeds while a deadman cycle is
+already due, the gate acks that cycle — the sprite is demonstrably up,
+so the pings would only keep it awake — and the ack carries across
+regenerations until the anchor moves, which re-arms a fresh unacked
+deadman. A deadman that is not yet due is never acked: it stays armed
+as the backstop for a gate that stops pushing.
 
 ## Sprite side
 

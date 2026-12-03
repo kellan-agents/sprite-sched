@@ -52,7 +52,7 @@ ping_decision() {
 		[ -n "$wid" ] || continue
 		# Ping; result ignored on purpose — failure keeps the entry unacked
 		# and the next tick retries. Nothing here writes to disk.
-		"$@" >/dev/null 2>&1
+		"$@" >/dev/null 2>&1 || true
 		printf '%s\n' "$wid"
 	done
 	return 0
